@@ -5,8 +5,8 @@ that separates what the client said from what is still unclear or missing.
 
 ## Overview
 
-![alt text](image.png)
-![alt text](image-1.png)
+![alt text](docs/image.png)
+![alt text](docs/image-1.png)
 
 ## The problem
 
