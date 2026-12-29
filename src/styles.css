@@ -37,3 +37,98 @@ header p,
 .note {
   color: var(--muted);
 }
+
+h2 {
+  font-size: 1.15rem;
+}
+
+h3 {
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+textarea {
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.columns {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (min-width: 760px) {
+  .columns {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.original {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+
+.findings {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.finding {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  border-left-width: 4px;
+  overflow-wrap: anywhere;
+}
+
+.finding.confirmed {
+  border-left-color: #2f6b45;
+}
+
+.finding.unclear {
+  border-left-color: #a86b00;
+}
+
+.finding[aria-pressed='true'] {
+  background: #fff6d6;
+}
