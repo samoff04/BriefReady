@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { decisionName } from '../lib/decisions';
 import { briefText, questionsText } from '../lib/review';
 import type { Draft, Line } from '../lib/types';
@@ -8,16 +8,32 @@ const SHOWN = 7;
 interface Props {
   draft: Draft;
   onChange: (draft: Draft) => void;
-  onDelete: () => void;
+  view: 'brief' | 'questions' | null;
+  /** A question to jump to, chosen on the decision map. */
+  focusId: string | null;
 }
 
-export default function OutputPanel({ draft, onChange, onDelete }: Props) {
+export default function OutputPanel({ draft, onChange, view, focusId }: Props) {
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setMessage(''), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
   // Your own questions are never hidden behind "Show more".
   const first = draft.questions.filter((q, i) => i < SHOWN || q.origin === 'added');
   const hidden = draft.questions.length - first.length;
   const questions = more ? draft.questions : first;
+
+  useEffect(() => {
+    if (!focusId) return;
+    if (!questions.some((q) => q.id === focusId)) {
+      setMore(true);
+      return;
+    }
+    document.getElementById(focusId)?.focus();
+  }, [focusId, more]);
 
   async function copy(text: string, what: string) {
     try {
@@ -60,7 +76,7 @@ export default function OutputPanel({ draft, onChange, onDelete }: Props) {
           </label>
           <textarea
             id={line.id}
-            rows={2}
+            rows={1}
             value={line.text}
             onChange={(e) =>
               update(section, line.id, {
@@ -80,58 +96,55 @@ export default function OutputPanel({ draft, onChange, onDelete }: Props) {
   }
 
   return (
-    <div className="output">
-      <section aria-labelledby="brief-heading">
-        <h2 id="brief-heading">Brief</h2>
+    <>
+      <section hidden={view !== 'brief'} aria-labelledby="brief-heading">
+        <div className="actions">
+          <h2 id="brief-heading">Brief</h2>
+          <button type="button" onClick={() => add('brief')}>
+            Add a note
+          </button>
+          <button type="button" className="primary" onClick={() => copy(briefText(draft), 'Brief and checklist')}>
+            Copy brief and checklist
+          </button>
+        </div>
         <ul className="rows">
           {draft.brief.map((l) => row('brief', l, l.decision ? decisionName(l.decision) : 'Note'))}
         </ul>
-        <button type="button" onClick={() => add('brief')}>
-          Add a note
-        </button>
-
-        <h2>Deliverables checklist</h2>
+        <div className="actions">
+          <h3>Deliverables checklist</h3>
+          <button type="button" onClick={() => add('checklist')}>
+            Add an item
+          </button>
+        </div>
         <ul className="rows">{draft.checklist.map((l, i) => row('checklist', l, `Item ${i + 1}`))}</ul>
-        <button type="button" onClick={() => add('checklist')}>
-          Add an item
-        </button>{' '}
-        <button type="button" className="primary" onClick={() => copy(briefText(draft), 'Brief and checklist')}>
-          Copy brief and checklist
-        </button>
       </section>
 
-      <section aria-labelledby="questions-heading">
-        <h2 id="questions-heading">Questions for the client</h2>
+      <section hidden={view !== 'questions'} aria-labelledby="questions-heading">
+        <div className="actions">
+          <h2 id="questions-heading">Ask the client</h2>
+          <button type="button" onClick={() => add('questions')}>
+            Add a question
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={questions.length === 0}
+            onClick={() => copy(questionsText(questions.filter((q) => q.text.trim())), 'Questions')}
+          >
+            Copy {questions.length} questions
+          </button>
+        </div>
         <ul className="rows">{questions.map((l, i) => row('questions', l, `Question ${i + 1}`))}</ul>
         {hidden > 0 && (
-          <>
-            <button type="button" aria-expanded={more} onClick={() => setMore(!more)}>
-              {more ? 'Show fewer' : `Show ${hidden} more`}
-            </button>{' '}
-          </>
+          <button type="button" aria-expanded={more} onClick={() => setMore(!more)}>
+            {more ? 'Show fewer' : `Show ${hidden} more`}
+          </button>
         )}
-        <button type="button" onClick={() => add('questions')}>
-          Add a question
-        </button>{' '}
-        <button
-          type="button"
-          className="primary"
-          disabled={questions.length === 0}
-          onClick={() => copy(questionsText(questions.filter((q) => q.text.trim())), 'Questions')}
-        >
-          Copy {questions.length} questions
-        </button>
       </section>
 
-      <p role="status" className="note">
+      <p role="status" className="toast">
         {message}
       </p>
-      <p>
-        <button type="button" onClick={onDelete}>
-          Delete saved review
-        </button>{' '}
-        <span className="note">This review is saved only in this browser.</span>
-      </p>
-    </div>
+    </>
   );
 }

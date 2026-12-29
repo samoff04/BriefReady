@@ -1,68 +1,40 @@
+import { useEffect, useRef } from 'react';
 import { decisionName } from '../lib/decisions';
-import type { Finding, Review, Status } from '../lib/types';
-
-const GROUPS: { status: Status; title: string }[] = [
-  { status: 'confirmed', title: 'Confirmed' },
-  { status: 'unclear', title: 'Unclear' },
-];
-
-const NOTICES = {
-  checking: 'Checking with the AI model. Results by fixed rules are shown meanwhile.',
-  done: 'AI-assisted review. Quotes are checked against the request, but points can be missed or misread.',
-  limit: 'Partial review by fixed rules: the request limit is reached. Try again in a minute.',
-  unavailable: 'Partial review by fixed rules: the AI model could not be reached.',
-};
+import type { Finding } from '../lib/types';
+import { STATE_NAME } from './DecisionMap';
 
 interface Props {
-  review: Review;
-  status: keyof typeof NOTICES;
+  findings: Finding[];
   selectedId: string | null;
   onSelect: (finding: Finding) => void;
 }
 
-export default function ReviewPanel({ review, status, selectedId, onSelect }: Props) {
+export default function ReviewPanel({ findings, selectedId, onSelect }: Props) {
+  const list = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
+
   return (
-    <section aria-labelledby="review-heading">
-      <h2 id="review-heading">Review</h2>
-      <p className="note" role="status">
-        {NOTICES[status]}
-      </p>
-      <p className="note">Select a finding to see its words.</p>
-
-      {GROUPS.map(({ status: group, title }) => {
-        const items = review.findings.filter((f) => f.status === group);
-        return (
-          <div key={group}>
-            <h3>
-              {title} ({items.length})
-            </h3>
-            {items.length === 0 && <p className="note">None found.</p>}
-            <ul className="findings">
-              {items.map((f) => (
-                <li key={f.id}>
-                  <button
-                    type="button"
-                    className={`finding ${group}`}
-                    aria-pressed={f.id === selectedId}
-                    onClick={() => onSelect(f)}
-                  >
-                    <strong>{decisionName(f.decision)}</strong>
-                    <q>{f.quote}</q>
-                    <span className="note">{f.note}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-
-      <h3>Missing ({review.missing.length})</h3>
-      <ul className="missing">
-        {review.missing.map((id) => (
-          <li key={id}>{decisionName(id)}</li>
-        ))}
-      </ul>
-    </section>
+    <ul className="findings" ref={list}>
+      {findings.map((f) => (
+        <li key={f.id}>
+          <button
+            type="button"
+            className={`finding ${f.status}`}
+            aria-pressed={f.id === selectedId}
+            onClick={() => onSelect(f)}
+          >
+            <span className="meta">
+              <strong>{decisionName(f.decision)}</strong>
+              <em>{STATE_NAME[f.status]}</em>
+            </span>
+            <q>{f.quote}</q>
+            <small>{f.note}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

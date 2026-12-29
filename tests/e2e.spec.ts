@@ -16,9 +16,11 @@ test('paste, review, edit and reload', async ({ page }) => {
   ]);
   await reviewExample(page);
   await expect(page.getByText('AI-assisted review')).toBeVisible();
+  await page.getByRole('button', { name: 'Brief', exact: true }).click();
   await expect(page.locator('#b-features')).toHaveValue('“send an order request”');
   await page.locator('#b-hosting').fill('Client has a domain');
   await page.reload();
+  await page.getByRole('button', { name: 'Brief', exact: true }).click();
   await expect(page.locator('#b-hosting')).toHaveValue('Client has a domain');
   await expect(page.getByText('Edited by you')).toBeVisible();
 });
@@ -33,8 +35,8 @@ test('a failed model call leaves a partial review', async ({ page }) => {
 test('selecting a finding highlights its words', async ({ page }) => {
   await model(page, 502);
   await reviewExample(page);
-  await page.getByRole('button', { name: /No online payment/ }).click();
-  await expect(page.locator('mark')).toHaveText('No online payment');
+  await page.locator('.finding', { hasText: 'No online payment' }).click();
+  await expect(page.locator('mark.is-selected')).toHaveText('No online payment');
 });
 
 test('unrelated text produces no brief', async ({ page }) => {
@@ -61,4 +63,11 @@ test('deleting removes the saved review', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete saved review' }).click();
   await page.reload();
   await expect(page.getByRole('textbox')).toBeEmpty();
+});
+
+test('a missing decision on the map opens its question', async ({ page }) => {
+  await model(page, 502);
+  await reviewExample(page);
+  await page.getByRole('button', { name: 'Hosting and domain Missing' }).click();
+  await expect(page.locator('#q-hosting')).toBeFocused();
 });
