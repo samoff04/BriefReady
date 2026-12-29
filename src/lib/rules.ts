@@ -40,6 +40,11 @@ export function clauses(text: string): Span[] {
   );
 }
 
+/** Whole sentences, used to show which parts of the request no finding touches. */
+export function sentences(text: string): Span[] {
+  return split(text, /(?<!\b(?:Rs|e\.g|i\.e|approx))[.!?](?=\s|$)|\n+/gi);
+}
+
 const TERMS: [Term['kind'], RegExp][] = [
   ['subjective', /\b(modern|simple|clean|premium|professional|attractive|nice|user[- ]friendly|elegant)\b/gi],
   ['time', /\b(asap|soon|quickly|urgent(?:ly)?|later|no rush)\b/gi],

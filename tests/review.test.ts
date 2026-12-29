@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../api/extract';
-import { briefText, buildDraft, locate, questionsText, mergeModel, reviewByRules, type ModelItem } from '../src/lib/review';
+import {
+  briefText,
+  buildDraft,
+  locate,
+  questionsText,
+  mergeModel,
+  reviewByRules,
+  type ModelItem,
+  relabel,
+  unusedSentences,
+} from '../src/lib/review';
 import { maskContacts } from '../src/lib/rules';
 
 const BAKERY =
@@ -178,5 +188,42 @@ describe('draft', () => {
   it('copies as plain text', () => {
     expect(briefText(draft)).toContain('Exclusions: “No online payment”');
     expect(questionsText(draft.questions.slice(0, 2)).split('\n')).toHaveLength(2);
+  });
+});
+
+describe('labels and unused sentences', () => {
+  const review = reviewByRules(BAKERY);
+  const draft = buildDraft(review);
+  const budget = review.findings.find((f) => f.decision === 'budget')!;
+
+  it('moves a relabelled point into the brief and drops its question', () => {
+    const next = relabel(review, draft, budget.id, 'confirmed');
+    expect(next.draft.brief.find((l) => l.decision === 'budget')!.text).toBe('“Budget is around ₹15,000”');
+    expect(next.draft.questions.some((q) => q.decision === 'budget')).toBe(false);
+    const back = relabel(next.review, next.draft, budget.id, 'unclear');
+    expect(back.draft.questions.map((q) => q.decision)).toEqual(draft.questions.map((q) => q.decision));
+  });
+
+  it('keeps a line the user edited', () => {
+    const edited = {
+      ...draft,
+      brief: draft.brief.map((l) =>
+        l.decision === 'budget' ? { ...l, text: 'Agreed on call', origin: 'edited' as const } : l,
+      ),
+    };
+    const next = relabel(review, edited, budget.id, 'confirmed');
+    expect(next.draft.brief.find((l) => l.decision === 'budget')!.text).toBe('Agreed on call');
+  });
+
+  it('adds a confirmed feature to the checklist', () => {
+    const feature = review.findings.find((f) => f.decision === 'features')!;
+    const next = relabel(review, draft, feature.id, 'confirmed');
+    expect(next.draft.checklist).toHaveLength(1);
+    expect(next.draft.checklist[0].text).toContain('send an order request');
+  });
+
+  it('lists sentences no finding uses', () => {
+    const result = reviewByRules('My dog is called Bruno. No online payment.');
+    expect(unusedSentences(result).map((s) => s.text)).toEqual(['My dog is called Bruno']);
   });
 });

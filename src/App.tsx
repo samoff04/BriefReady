@@ -3,7 +3,15 @@ import DecisionMap from './components/DecisionMap';
 import OutputPanel from './components/OutputPanel';
 import RequestPanel from './components/RequestPanel';
 import ReviewPanel from './components/ReviewPanel';
-import { buildDraft, fetchItems, mergeModel, reviewByRules } from './lib/review';
+import {
+  buildDraft,
+  fetchItems,
+  forgetReplies,
+  mergeModel,
+  relabel,
+  reviewByRules,
+  unusedSentences,
+} from './lib/review';
 import { clearSaved, load, save } from './lib/storage';
 import type { DecisionId, Draft, Finding, Review } from './lib/types';
 
@@ -91,6 +99,14 @@ export default function App() {
     }
   };
 
+  const changeLabel = (finding: Finding) => {
+    const status = finding.status === 'confirmed' ? 'unclear' : 'confirmed';
+    const next = relabel(review!, draft!, finding.id, status);
+    setReview(next.review);
+    setDraft(next.draft);
+    setSelected(next.review.findings.find((f) => f.id === finding.id)!);
+  };
+
   const change = () => {
     const edited = draft && JSON.stringify(draft) !== JSON.stringify(buildDraft(review!));
     if (edited && !window.confirm('Changing the request discards your edits. Continue?')) return;
@@ -114,7 +130,12 @@ export default function App() {
               Change request
             </button>
             {draft && (
-              <button type="button" title="This review is saved only in this browser" onClick={reset}>
+              <button type="button" title="This review is saved only in this browser"
+                onClick={() => {
+                  forgetReplies();
+                  reset();
+                }}
+              >
                 Delete saved review
               </button>
             )}
@@ -122,21 +143,21 @@ export default function App() {
         )}
       </header>
 
-      {review && <DecisionMap review={review} active={decision} onPick={pick} />}
-
-      <div className={review ? 'deck' : undefined}>
+      <div className={review ? 'workspace' : undefined}>
+        {review && <DecisionMap review={review} active={decision} onPick={pick} />}
         <RequestPanel
           key={review ? 'reviewed' : 'entry'}
           reviewed={review?.text ?? null}
           initial={kept}
           findings={review?.findings ?? []}
+          unused={review ? unusedSentences(review) : []}
           selected={selected}
           checking={status === 'checking'}
           onReview={(text) => start(text.trim())}
           onSelect={select}
         />
         {review && (
-          <div className="sheet panel">
+          <div className="panel">
             <nav aria-label="Result">
               {TABS.map((t) => (
                 <button
@@ -161,7 +182,12 @@ export default function App() {
                     client’s request.
                   </p>
                 ) : (
-                  <ReviewPanel findings={review.findings} selectedId={selected?.id ?? null} onSelect={select} />
+                  <ReviewPanel
+                    findings={review.findings}
+                    selectedId={selected?.id ?? null}
+                    onSelect={select}
+                    onRelabel={draft ? changeLabel : undefined}
+                  />
                 ))}
               {draft && !empty && (
                 <OutputPanel

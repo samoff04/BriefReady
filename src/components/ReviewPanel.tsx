@@ -7,9 +7,11 @@ interface Props {
   findings: Finding[];
   selectedId: string | null;
   onSelect: (finding: Finding) => void;
+  /** Absent while the review is still being checked. */
+  onRelabel?: (finding: Finding) => void;
 }
 
-export default function ReviewPanel({ findings, selectedId, onSelect }: Props) {
+export default function ReviewPanel({ findings, selectedId, onSelect, onRelabel }: Props) {
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -19,7 +21,7 @@ export default function ReviewPanel({ findings, selectedId, onSelect }: Props) {
   return (
     <ul className="findings" ref={list}>
       {findings.map((f) => (
-        <li key={f.id}>
+        <li key={f.id} className={f.status}>
           <button
             type="button"
             className={`finding ${f.status}`}
@@ -33,6 +35,11 @@ export default function ReviewPanel({ findings, selectedId, onSelect }: Props) {
             <q>{f.quote}</q>
             <small>{f.note}</small>
           </button>
+          {onRelabel && (
+            <button type="button" className="relabel" onClick={() => onRelabel(f)}>
+              Mark as {f.status === 'confirmed' ? 'unclear' : 'confirmed'}
+            </button>
+          )}
         </li>
       ))}
     </ul>

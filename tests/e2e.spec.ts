@@ -71,3 +71,14 @@ test('a missing decision on the map opens its question', async ({ page }) => {
   await page.getByRole('button', { name: 'Hosting and domain Missing' }).click();
   await expect(page.locator('#q-hosting')).toBeFocused();
 });
+
+test('changing a label updates the brief', async ({ page }) => {
+  await model(page, 502);
+  await reviewExample(page);
+  await page
+    .locator('.findings li', { hasText: 'Budget' })
+    .getByRole('button', { name: 'Mark as confirmed' })
+    .click();
+  await page.getByRole('button', { name: 'Brief', exact: true }).click();
+  await expect(page.locator('#b-budget')).toHaveValue('“Budget is around ₹15,000”');
+});

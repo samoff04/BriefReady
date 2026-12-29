@@ -6,6 +6,7 @@ import {
   findDate,
   findExclusion,
   maskContacts,
+  sentences,
   vagueTerms,
   type Span,
   type Term,
@@ -206,7 +207,13 @@ export function mergeModel(rules: Review, items: ModelItem[]): Review {
   return { text, findings, missing: missingFrom(findings), mode: 'full' };
 }
 
+// An unchanged request reuses its last reply, which saves the free quota.
+const replies = new Map<string, ModelItem[]>();
+export const forgetReplies = () => replies.clear();
+
 export async function fetchItems(text: string): Promise<ModelItem[]> {
+  const known = replies.get(text);
+  if (known) return known;
   const response = await fetch('/api/extract', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -214,7 +221,9 @@ export async function fetchItems(text: string): Promise<ModelItem[]> {
     signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) throw new Error(response.status === 429 ? 'limit' : 'unavailable');
-  return ItemsSchema.parse(await response.json()).items;
+  const { items } = ItemsSchema.parse(await response.json());
+  replies.set(text, items);
+  return items;
 }
 
 export const TO_CONFIRM = 'To be confirmed';
@@ -270,3 +279,48 @@ export const briefText = (draft: Draft): string =>
 
 export const questionsText = (questions: Line[]): string =>
   questions.map((q, i) => `${i + 1}. ${q.text}`).join('\n');
+
+/** Sentences that no finding draws on. */
+export const unusedSentences = ({ text, findings }: Review): Span[] =>
+  sentences(text).filter((s) => !findings.some((f) => overlaps(f, s)));
+
+/** The user's own label wins. Lines the user wrote or changed are left alone. */
+export function relabel(review: Review, draft: Draft, id: string, status: Status) {
+  const target = review.findings.find((f) => f.id === id)!;
+  const findings = review.findings.map((f) =>
+    f.id === id ? { ...f, status, note: 'Label changed by you', term: undefined } : f,
+  );
+  const next: Review = { ...review, findings };
+  const fresh = buildDraft(next);
+  const { decision } = target;
+
+  const brief = draft.brief.map((l) =>
+    l.decision === decision && l.origin === 'request'
+      ? fresh.brief.find((f) => f.id === l.id)!
+      : l,
+  );
+
+  const question = fresh.questions.find((q) => q.decision === decision);
+  const at = draft.questions.findIndex((q) => q.decision === decision);
+  const questions = [...draft.questions];
+  if (at >= 0 && questions[at].origin === 'request') {
+    questions.splice(at, 1, ...(question ? [question] : []));
+  } else if (at < 0 && question) {
+    const order = (l: Line) => DECISIONS.findIndex((d) => d.id === l.decision);
+    const before = questions.findIndex((q) => order(q) < 0 || order(q) > order(question));
+    questions.splice(before < 0 ? questions.length : before, 0, question);
+  }
+
+  let checklist = draft.checklist;
+  if (decision === 'features' || decision === 'pages' || decision === 'content') {
+    const mine = (l: Line) => l.origin === 'request' && (l.id.startsWith(`c-${decision}-`) || l.id === 'c-none');
+    const ticked = new Set(draft.checklist.filter((l) => l.done).map((l) => l.text));
+    const added = fresh.checklist
+      .filter((l) => l.id.startsWith(`c-${decision}-`))
+      .map((l) => ({ ...l, done: ticked.has(l.text) }));
+    checklist = [...draft.checklist.filter((l) => !mine(l)), ...added];
+    if (checklist.length === 0) checklist = fresh.checklist.filter((l) => l.id === 'c-none');
+  }
+
+  return { review: next, draft: { brief, checklist, questions } };
+}
