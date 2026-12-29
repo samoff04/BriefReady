@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../api/extract';
-import { locate, mergeModel, reviewByRules, type ModelItem } from '../src/lib/review';
+import { briefText, buildDraft, locate, questionsText, mergeModel, reviewByRules, type ModelItem } from '../src/lib/review';
 import { maskContacts } from '../src/lib/rules';
 
 const BAKERY =
@@ -137,5 +137,30 @@ describe('server function', () => {
     vi.stubEnv('GROQ_API_KEY', 'test');
     vi.stubGlobal('fetch', async () => new Response('', { status: 429 }));
     expect((await call(BAKERY)).status).toBe(429);
+  });
+});
+
+describe('draft', () => {
+  const draft = buildDraft(reviewByRules(BAKERY));
+  const brief = (id: string) => draft.brief.find((l) => l.decision === id)!.text;
+
+  it('states only confirmed words and marks the rest', () => {
+    expect(brief('exclusions')).toBe('“No online payment”');
+    expect(brief('budget')).toBe('To be confirmed');
+    expect(brief('hosting')).toBe('To be confirmed');
+    expect(draft.checklist.map((l) => l.text)).toEqual(['Deliverables: To be confirmed']);
+  });
+
+  it('orders questions by effort and quotes unclear words', () => {
+    expect(draft.questions.map((q) => q.decision).slice(0, 3)).toEqual(['features', 'pages', 'deadline']);
+    expect(draft.questions.find((q) => q.decision === 'deadline')!.text).toBe(
+      'You wrote “quickly”. By what date must it be live?',
+    );
+    expect(draft.questions.some((q) => q.decision === 'exclusions')).toBe(false);
+  });
+
+  it('copies as plain text', () => {
+    expect(briefText(draft)).toContain('Exclusions: “No online payment”');
+    expect(questionsText(draft.questions.slice(0, 2)).split('\n')).toHaveLength(2);
   });
 });

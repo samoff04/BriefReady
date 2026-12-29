@@ -132,3 +132,39 @@ button:disabled {
 .finding[aria-pressed='true'] {
   background: #fff6d6;
 }
+
+.output {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+}
+
+.rows {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.row input {
+  width: 18px;
+  height: 18px;
+  margin-bottom: 12px;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag {
+  margin-left: 8px;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

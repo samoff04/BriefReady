@@ -1,18 +1,35 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import OutputPanel from './components/OutputPanel';
 import RequestPanel from './components/RequestPanel';
 import ReviewPanel from './components/ReviewPanel';
-import { fetchItems, mergeModel, reviewByRules } from './lib/review';
-import type { Finding, Review } from './lib/types';
+import { buildDraft, fetchItems, mergeModel, reviewByRules } from './lib/review';
+import { clearSaved, load, save } from './lib/storage';
+import type { Draft, Finding, Review } from './lib/types';
 
 export default function App() {
-  const [review, setReview] = useState<Review | null>(null);
+  const [saved] = useState(load);
+  const [review, setReview] = useState<Review | null>(saved?.review ?? null);
+  const [draft, setDraft] = useState<Draft | null>(saved?.draft ?? null);
   const [selected, setSelected] = useState<Finding | null>(null);
-  const [status, setStatus] = useState<'checking' | 'done' | 'limit' | 'unavailable'>('done');
+  const [status, setStatus] = useState<'checking' | 'done' | 'limit' | 'unavailable'>(saved?.status ?? 'done');
   const latest = useRef(0);
+
+  useEffect(() => {
+    if (review && draft && status !== 'checking') save({ review, draft, status });
+  }, [review, draft, status]);
+
+  const reset = () => {
+    latest.current++;
+    setReview(null);
+    setDraft(null);
+    setSelected(null);
+    clearSaved();
+  };
 
   // Rule results show at once; the model's checked items replace them when they arrive.
   async function start(text: string) {
-    const run = ++latest.current;
+    reset();
+    const run = latest.current;
     const rules = reviewByRules(text);
     setReview(rules);
     setSelected(null);
@@ -20,11 +37,14 @@ export default function App() {
     try {
       const items = await fetchItems(text);
       if (run !== latest.current) return;
-      setReview(mergeModel(rules, items));
+      const full = mergeModel(rules, items);
+      setReview(full);
+      setDraft(buildDraft(full));
       setSelected(null);
       setStatus('done');
     } catch (error) {
       if (run !== latest.current) return;
+      setDraft(buildDraft(rules));
       setStatus(error instanceof Error && error.message === 'limit' ? 'limit' : 'unavailable');
     }
   }
@@ -41,9 +61,9 @@ export default function App() {
           selected={selected}
           onReview={start}
           onEdit={() => {
-            latest.current++;
-            setReview(null);
-            setSelected(null);
+            const edited = draft && JSON.stringify(draft) !== JSON.stringify(buildDraft(review!));
+            if (edited && !window.confirm('Changing the request discards your edits. Continue?')) return;
+            reset();
           }}
         />
         {review && (
@@ -55,6 +75,7 @@ export default function App() {
           />
         )}
       </div>
+      {review && draft && <OutputPanel draft={draft} onChange={setDraft} onDelete={reset} />}
     </main>
   );
 }

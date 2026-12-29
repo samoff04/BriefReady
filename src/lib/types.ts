@@ -23,6 +23,8 @@ export interface Finding {
   start: number;
   end: number;
   note: string;
+  /** The vague word that made it unclear. */
+  term?: string;
   /** Which check produced it. */
   source: 'term' | 'fact' | 'mention' | 'model';
 }
@@ -32,4 +34,19 @@ export interface Review {
   findings: Finding[];
   missing: DecisionId[];
   mode: 'partial' | 'full';
+}
+
+export interface Line {
+  id: string;
+  /** Set for brief lines and questions. */
+  decision?: DecisionId;
+  text: string;
+  origin: 'request' | 'edited' | 'added';
+  done?: boolean;
+}
+
+export interface Draft {
+  brief: Line[];
+  checklist: Line[];
+  questions: Line[];
 }

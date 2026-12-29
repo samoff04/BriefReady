@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DECISIONS } from './decisions';
+import { DECISIONS, decisionName } from './decisions';
 import {
   clauses,
   findAmount,
@@ -10,7 +10,7 @@ import {
   type Span,
   type Term,
 } from './rules';
-import type { DecisionId, Finding, Review, Status } from './types';
+import type { DecisionId, Draft, Finding, Line, Review, Status } from './types';
 
 export const MAX_LENGTH = 4000;
 export const MIN_LENGTH = 15;
@@ -45,6 +45,7 @@ export function reviewByRules(text: string): Review {
     span: Span,
     note: string,
     source: Finding['source'] = 'fact',
+    term?: string,
   ) => {
     findings.push({
       id: `f${findings.length + 1}`,
@@ -55,6 +56,7 @@ export function reviewByRules(text: string): Review {
       end: span.end,
       note,
       source,
+      term,
     });
   };
 
@@ -68,7 +70,7 @@ export function reviewByRules(text: string): Review {
 
     for (const term of vague) {
       const note = `"${term.text}" can mean different things`;
-      add(decisionForTerm(term, clause), 'unclear', clause, note, 'term');
+      add(decisionForTerm(term, clause), 'unclear', clause, note, 'term', term.text);
     }
 
     const exclusion = findExclusion(clause);
@@ -190,6 +192,7 @@ export function mergeModel(rules: Review, items: ModelItem[]): Review {
       end: span.end,
       note,
       source: 'model',
+      term: vague?.text,
     });
   }
 
@@ -213,3 +216,57 @@ export async function fetchItems(text: string): Promise<ModelItem[]> {
   if (!response.ok) throw new Error(response.status === 429 ? 'limit' : 'unavailable');
   return ItemsSchema.parse(await response.json()).items;
 }
+
+export const TO_CONFIRM = 'To be confirmed';
+
+const unique = <T>(values: T[]) => [...new Set(values)];
+
+/** Brief, checklist and questions, built only from the client's quoted words and fixed templates. */
+export function buildDraft(review: Review): Draft {
+  const line = (id: string, text: string, decision?: DecisionId): Line => ({
+    id,
+    decision,
+    text,
+    origin: 'request',
+  });
+  const of = (decision: DecisionId, status: Status) =>
+    review.findings.filter((f) => f.decision === decision && f.status === status);
+
+  const brief = DECISIONS.map((d) => {
+    const quotes = unique(of(d.id, 'confirmed').map((f) => `“${f.quote}”`));
+    // An unsettled part keeps the decision open even when another part is confirmed.
+    if (quotes.length === 0 || of(d.id, 'unclear').length > 0) quotes.push(TO_CONFIRM);
+    return line(`b-${d.id}`, quotes.join('; '), d.id);
+  });
+
+  const checklist = (['features', 'pages', 'content'] as const).flatMap((id) =>
+    unique(of(id, 'confirmed').map((f) => f.quote)).map((quote, i) =>
+      line(`c-${id}-${i}`, `${decisionName(id)}: “${quote}”`),
+    ),
+  );
+  if (checklist.length === 0) checklist.push(line('c-none', `Deliverables: ${TO_CONFIRM}`));
+
+  // DECISIONS is already in question order: effort first, then design, then the rest.
+  const questions = DECISIONS.flatMap((d) => {
+    const unclear = of(d.id, 'unclear');
+    if (unclear.length === 0) {
+      return review.missing.includes(d.id) ? [line(`q-${d.id}`, d.question, d.id)] : [];
+    }
+    const words = unique(unclear.map((f) => f.term ?? f.quote)).map((w) => `“${w}”`);
+    return [line(`q-${d.id}`, `You wrote ${words.join(' and ')}. ${d.question}`, d.id)];
+  });
+
+  return { brief, checklist, questions };
+}
+
+export const briefText = (draft: Draft): string =>
+  [
+    'PROJECT BRIEF',
+    ...draft.brief.map((l) => `${l.decision ? decisionName(l.decision) : 'Note'}: ${l.text}`),
+    '',
+    'DELIVERABLES CHECKLIST',
+    ...draft.checklist.map((l) => `[${l.done ? 'x' : ' '}] ${l.text}`),
+  ].join('\n');
+
+export const questionsText = (questions: Line[]): string =>
+  questions.map((q, i) => `${i + 1}. ${q.text}`).join('\n');

@@ -3,20 +3,19 @@
 Turns a pasted project request into an editable brief that separates confirmed
 points from unclear wording and missing decisions.
 
-## Status
+Team Axiom (Samarth Varshney), CodePulse Hackathon.
 
-Phase 2: review with a language model. Every model quote is checked against the request.
-The brief, checklist, questions and editing are not built yet.
+## Status
+Phase 3: review, editable brief, deliverables checklist and client questions, with copy.
+Work is saved in the browser. Request limits and end-to-end tests are not added yet.
 
 ## Run locally
-
 Needs Node.js 22 or newer.
 
     npm install
     npm run dev
 
 ## Scripts
-
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Local server |
@@ -24,10 +23,11 @@ Needs Node.js 22 or newer.
 | `npm run build` | Type check and production build |
 
 ## Stack
-
 React, TypeScript, Vite, Zod, one Vercel serverless function, gpt-oss-120b on Groq.
 
 ## Model access
-
 Set `GROQ_API_KEY` in Vercel (or in `.env.local` for `npx vercel dev`). Without it, and with
 `npm run dev`, the app shows the rule-based review only.
+
+## AI assistance
+Claude (Anthropic) was used to help plan and write this project.

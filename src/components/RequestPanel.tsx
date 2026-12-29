@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function RequestPanel({ reviewed, selected, onReview, onEdit }: Props) {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(reviewed ?? '');
 
   if (reviewed !== null) {
     return (
