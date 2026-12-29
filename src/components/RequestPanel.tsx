@@ -49,20 +49,20 @@ export default function RequestPanel({ reviewed, selected, onReview, onEdit }: P
       <textarea
         id="request"
         rows={10}
-        maxLength={MAX_LENGTH}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder="Paste the message exactly as the client sent it"
       />
       <p className="note">
-        {draft.length} of {MAX_LENGTH} characters
+        {length} of {MAX_LENGTH} characters
         {length > 0 && length < MIN_LENGTH && '. Too short to review.'}
+        {length > MAX_LENGTH && '. Too long: shorten it or review it in parts.'}
       </p>
       <p className="note">
         Your text is sent to an AI model (gpt-oss-120b on Groq) with emails and phone numbers hidden.
         Do not paste confidential details.
       </p>
-      <button type="submit" className="primary" disabled={length < MIN_LENGTH}>
+      <button type="submit" className="primary" disabled={length < MIN_LENGTH || length > MAX_LENGTH}>
         Review request
       </button>{' '}
       <button type="button" onClick={() => setDraft(EXAMPLE)}>

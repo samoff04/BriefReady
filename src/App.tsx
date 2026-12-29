@@ -59,7 +59,7 @@ export default function App() {
         <RequestPanel
           reviewed={review?.text ?? null}
           selected={selected}
-          onReview={start}
+          onReview={(text) => start(text.trim())}
           onEdit={() => {
             const edited = draft && JSON.stringify(draft) !== JSON.stringify(buildDraft(review!));
             if (edited && !window.confirm('Changing the request discards your edits. Continue?')) return;
@@ -75,7 +75,13 @@ export default function App() {
           />
         )}
       </div>
-      {review && draft && <OutputPanel draft={draft} onChange={setDraft} onDelete={reset} />}
+      {review && draft && review.findings.length === 0 && (
+        <p className="notice">
+          No project details were found, so no brief has been made. Check that you pasted the client's
+          request.
+        </p>
+      )}
+      {review && draft && review.findings.length > 0 && <OutputPanel draft={draft} onChange={setDraft} onDelete={reset} />}
     </main>
   );
 }

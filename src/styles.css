@@ -168,3 +168,16 @@ button:disabled {
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+.notice {
+  border: 1px solid var(--line);
+  border-left: 4px solid #a86b00;
+  border-radius: 6px;
+  padding: 12px;
+  margin-top: 24px;
+}
+
+:focus-visible {
+  outline: 3px solid #2457c5;
+  outline-offset: 2px;
+}

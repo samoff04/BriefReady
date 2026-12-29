@@ -9,7 +9,7 @@ const GROUPS: { status: Status; title: string }[] = [
 const NOTICES = {
   checking: 'Checking with the AI model. Results by fixed rules are shown meanwhile.',
   done: 'AI-assisted review. Quotes are checked against the request, but points can be missed or misread.',
-  limit: 'Partial review by fixed rules: the free model limit is reached. Try again later.',
+  limit: 'Partial review by fixed rules: the request limit is reached. Try again in a minute.',
   unavailable: 'Partial review by fixed rules: the AI model could not be reached.',
 };
 

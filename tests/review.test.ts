@@ -105,8 +105,15 @@ describe('model items', () => {
 });
 
 describe('server function', () => {
-  const call = (text: string) =>
-    POST(new Request('http://local/api/extract', { method: 'POST', body: JSON.stringify({ text }) }));
+  let visitor = 0;
+  const call = (text: string, from = `10.0.0.${++visitor}`) =>
+    POST(
+      new Request('http://local/api/extract', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': from },
+        body: JSON.stringify({ text }),
+      }),
+    );
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -131,6 +138,15 @@ describe('server function', () => {
     const response = await call(`${BAKERY} Mail me@x.com`);
     expect(await response.json()).toEqual({ items: [] });
     expect(String(fake.mock.calls[0][1].body)).not.toContain('me@x.com');
+  });
+
+  it('limits repeated requests from one visitor', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test');
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ choices: [{ message: { content: '{"items":[]}' } }] }),
+    );
+    for (let i = 0; i < 6; i++) expect((await call(BAKERY, '9.9.9.9')).status).toBe(200);
+    expect((await call(BAKERY, '9.9.9.9')).status).toBe(429);
   });
 
   it('reports the free limit', async () => {

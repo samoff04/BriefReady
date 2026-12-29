@@ -42,13 +42,31 @@ Rules:
 
 const reply = (status: number, body: unknown) => Response.json(body, { status });
 
+// A simple brake on one visitor using up the free quota. It is kept per server instance only.
+const PER_MINUTE = 6;
+const recent = new Map<string, number[]>();
+
+function tooMany(visitor: string): boolean {
+  const now = Date.now();
+  const times = (recent.get(visitor) ?? []).filter((t) => now - t < 60_000);
+  if (times.length >= PER_MINUTE) return true;
+  recent.set(visitor, [...times, now]);
+  if (recent.size > 500) recent.clear();
+  return false;
+}
+
 export async function POST(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
   const text = typeof body?.text === 'string' ? body.text.trim() : '';
   if (text.length < 15 || text.length > 4000) return reply(400, { error: 'input' });
 
-  const key = process.env.GROQ_API_KEY;
-  if (!key) return reply(503, { error: 'unavailable' });
+  const key = process.env.GROQ_API_KEY?.trim();
+  if (!key) {
+    console.error('GROQ_API_KEY is not set for this deployment');
+    return reply(503, { error: 'no-key' });
+  }
+  const visitor = request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
+  if (tooMany(visitor)) return reply(429, { error: 'limit' });
 
   try {
     const response = await fetch(URL, {
@@ -74,8 +92,10 @@ export async function POST(request: Request): Promise<Response> {
 
     if (response.status === 429) return reply(429, { error: 'limit' });
     if (!response.ok) {
-      console.error('Model request failed with status', response.status);
-      return reply(502, { error: 'unavailable' });
+      // Groq's error message explains the cause; the client's text is not logged.
+      const detail = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+      console.error('Model request failed:', response.status, detail?.error?.message?.slice(0, 200));
+      return reply(502, { error: 'model', status: response.status });
     }
     const data = (await response.json()) as { choices: { message: { content: string } }[] };
     return reply(200, JSON.parse(data.choices[0].message.content));
