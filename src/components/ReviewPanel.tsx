@@ -6,25 +6,33 @@ const GROUPS: { status: Status; title: string }[] = [
   { status: 'unclear', title: 'Unclear' },
 ];
 
+const NOTICES = {
+  checking: 'Checking with the AI model. Results by fixed rules are shown meanwhile.',
+  done: 'AI-assisted review. Quotes are checked against the request, but points can be missed or misread.',
+  limit: 'Partial review by fixed rules: the free model limit is reached. Try again later.',
+  unavailable: 'Partial review by fixed rules: the AI model could not be reached.',
+};
+
 interface Props {
   review: Review;
+  status: keyof typeof NOTICES;
   selectedId: string | null;
   onSelect: (finding: Finding) => void;
 }
 
-export default function ReviewPanel({ review, selectedId, onSelect }: Props) {
+export default function ReviewPanel({ review, status, selectedId, onSelect }: Props) {
   return (
     <section aria-labelledby="review-heading">
       <h2 id="review-heading">Review</h2>
-      <p className="note">
-        Partial review by fixed rules. It can miss points, so read the request as well. Select a
-        finding to see its words.
+      <p className="note" role="status">
+        {NOTICES[status]}
       </p>
+      <p className="note">Select a finding to see its words.</p>
 
-      {GROUPS.map(({ status, title }) => {
-        const items = review.findings.filter((f) => f.status === status);
+      {GROUPS.map(({ status: group, title }) => {
+        const items = review.findings.filter((f) => f.status === group);
         return (
-          <div key={status}>
+          <div key={group}>
             <h3>
               {title} ({items.length})
             </h3>
@@ -34,7 +42,7 @@ export default function ReviewPanel({ review, selectedId, onSelect }: Props) {
                 <li key={f.id}>
                   <button
                     type="button"
-                    className={`finding ${status}`}
+                    className={`finding ${group}`}
                     aria-pressed={f.id === selectedId}
                     onClick={() => onSelect(f)}
                   >

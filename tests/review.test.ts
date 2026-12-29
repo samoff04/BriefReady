@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { reviewByRules } from '../src/lib/review';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { POST } from '../api/extract';
+import { locate, mergeModel, reviewByRules, type ModelItem } from '../src/lib/review';
 import { maskContacts } from '../src/lib/rules';
 
 const BAKERY =
@@ -54,5 +55,87 @@ describe('maskContacts', () => {
     expect(maskContacts('Mail a@b.com or call +91 98765 43210. Budget ₹15,000.')).toBe(
       'Mail [email] or call [phone]. Budget ₹15,000.',
     );
+  });
+});
+
+describe('model items', () => {
+  const rules = reviewByRules(BAKERY);
+  const item = (decision: ModelItem['decision'], quote: string, label = 'x'): ModelItem => ({
+    decision,
+    quote,
+    label,
+    status: 'confirmed',
+  });
+  const merged = (...items: ModelItem[]) => mergeModel(rules, items);
+  const fromModel = (...items: ModelItem[]) =>
+    merged(...items).findings.filter((f) => f.source === 'model');
+
+  it('discards a quote the client did not write', () => {
+    expect(fromModel(item('pages', 'a contact page'))).toHaveLength(0);
+  });
+
+  it('matches across spacing and capitals, but only whole words', () => {
+    expect(locate('See  our\nMenu now', 'our menu')?.text).toBe('our\nMenu');
+    expect(locate('We know this', 'no')).toBeNull();
+  });
+
+  it('keeps a supported item as confirmed', () => {
+    expect(fromModel(item('features', 'send an order request'))[0].status).toBe('confirmed');
+  });
+
+  it('downgrades vague, hedged and invented-number items', () => {
+    expect(fromModel(item('look', 'modern website'))[0].status).toBe('unclear');
+    expect(fromModel(item('budget', '₹15,000'))[0].status).toBe('unclear');
+    expect(fromModel(item('features', 'see our menu', 'Menu with 5 items'))[0].status).toBe('unclear');
+  });
+
+  it('moves a refused feature to exclusions', () => {
+    expect(fromModel(item('features', 'online payment'))[0]).toMatchObject({
+      decision: 'exclusions',
+      quote: 'No online payment',
+    });
+  });
+
+  it('keeps vague flags and recomputes missing decisions', () => {
+    const result = merged(item('purpose', 'website for my bakery'));
+    expect(result.findings.some((f) => f.source === 'term' && f.decision === 'deadline')).toBe(true);
+    expect(result.missing).not.toContain('purpose');
+    expect(result.mode).toBe('full');
+  });
+});
+
+describe('server function', () => {
+  const call = (text: string) =>
+    POST(new Request('http://local/api/extract', { method: 'POST', body: JSON.stringify({ text }) }));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('rejects short input', async () => {
+    expect((await call('hi')).status).toBe(400);
+  });
+
+  it('answers 503 without a key', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
+    expect((await call(BAKERY)).status).toBe(503);
+  });
+
+  it('masks contacts and passes on the model reply', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test');
+    const fake = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ choices: [{ message: { content: '{"items":[]}' } }] }),
+    );
+    vi.stubGlobal('fetch', fake);
+    const response = await call(`${BAKERY} Mail me@x.com`);
+    expect(await response.json()).toEqual({ items: [] });
+    expect(String(fake.mock.calls[0][1].body)).not.toContain('me@x.com');
+  });
+
+  it('reports the free limit', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'test');
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429 }));
+    expect((await call(BAKERY)).status).toBe(429);
   });
 });

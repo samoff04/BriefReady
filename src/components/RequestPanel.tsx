@@ -58,6 +58,10 @@ export default function RequestPanel({ reviewed, selected, onReview, onEdit }: P
         {draft.length} of {MAX_LENGTH} characters
         {length > 0 && length < MIN_LENGTH && '. Too short to review.'}
       </p>
+      <p className="note">
+        Your text is sent to an AI model (gpt-oss-120b on Groq) with emails and phone numbers hidden.
+        Do not paste confidential details.
+      </p>
       <button type="submit" className="primary" disabled={length < MIN_LENGTH}>
         Review request
       </button>{' '}

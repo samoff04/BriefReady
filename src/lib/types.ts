@@ -23,10 +23,13 @@ export interface Finding {
   start: number;
   end: number;
   note: string;
+  /** Which check produced it. */
+  source: 'term' | 'fact' | 'mention' | 'model';
 }
 
 export interface Review {
   text: string;
   findings: Finding[];
   missing: DecisionId[];
+  mode: 'partial' | 'full';
 }

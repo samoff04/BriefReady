@@ -1,4 +1,4 @@
-import type { DecisionId } from './types';
+import type { DecisionId } from './types.js';
 
 export interface Decision {
   id: DecisionId;
