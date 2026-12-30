@@ -130,7 +130,7 @@ export default function App() {
               Change request
             </button>
             {draft && (
-              <button type="button" title="This review is saved only in this browser"
+              <button type="button" title="This review is kept only in this tab"
                 onClick={() => {
                   forgetReplies();
                   reset();

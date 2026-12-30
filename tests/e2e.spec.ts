@@ -82,3 +82,11 @@ test('changing a label updates the brief', async ({ page }) => {
   await page.getByRole('button', { name: 'Brief', exact: true }).click();
   await expect(page.locator('#b-budget')).toHaveValue('“Budget is around ₹15,000”');
 });
+
+test('opening the site again starts empty', async ({ page, context }) => {
+  await model(page, 502);
+  await reviewExample(page);
+  const again = await context.newPage();
+  await again.goto('/');
+  await expect(again.getByRole('textbox')).toBeEmpty();
+});

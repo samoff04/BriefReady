@@ -8,10 +8,12 @@ export interface Saved {
   status: 'done' | 'limit' | 'unavailable';
 }
 
+// Tab storage: a reload keeps your work, and opening the site afresh starts empty.
 // Storage can be blocked or hold old data, so every access is guarded.
 export function load(): Saved | null {
   try {
-    const value = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Saved | null;
+    localStorage.removeItem(KEY); // remove reviews saved by the earlier version
+    const value = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Saved | null;
     const valid =
       typeof value?.review?.text === 'string' &&
       Array.isArray(value.review.findings) &&
@@ -25,7 +27,7 @@ export function load(): Saved | null {
 
 export function save(value: Saved): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(value));
+    sessionStorage.setItem(KEY, JSON.stringify(value));
   } catch {
     // The page still works; the review just will not survive a reload.
   }
@@ -33,7 +35,7 @@ export function save(value: Saved): void {
 
 export function clearSaved(): void {
   try {
-    localStorage.removeItem(KEY);
+    sessionStorage.removeItem(KEY);
   } catch {
     // Nothing was saved.
   }
