@@ -3,7 +3,7 @@
 **Know what to ask before you build.** Paste a client's project request and get an editable brief
 that separates what the client said from what is still unclear or missing.
 
-**Live demo:** https://briefready-v1.vercel.app/
+[Live Demo](https://briefready-v1.vercel.app/)
 
 ## Overview
 
