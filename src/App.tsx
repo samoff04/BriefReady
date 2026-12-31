@@ -25,7 +25,7 @@ const TABS: { id: Tab; name: string }[] = [
 
 const NOTICES = {
   checking: 'Checking with the AI model',
-  done: 'AI-assisted review. Check it against the request.',
+  done: 'AI-assisted review. Every quote checked against the request.',
   limit: 'Partial review: request limit reached. Try again in a minute.',
   unavailable: 'Partial review: the AI model could not be reached.',
 };
