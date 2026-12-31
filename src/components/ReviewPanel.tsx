@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { decisionName } from '../lib/decisions';
-import type { Finding } from '../lib/types';
-import { STATE_NAME } from './DecisionMap';
+import { DECISIONS, decisionName } from '../lib/decisions';
+import type { DecisionId, Finding } from '../lib/types';
+import { STATE_NAME, type State } from './DecisionMap';
 
 interface Props {
   findings: Finding[];
@@ -43,5 +43,49 @@ export default function ReviewPanel({ findings, selectedId, onSelect, onRelabel 
         </li>
       ))}
     </ul>
+  );
+}
+
+interface RoomProps {
+  id: DecisionId;
+  state: State;
+  /** The wording in the draft, which the user may have edited. */
+  question?: string;
+  /** Absent until there is a draft to edit. */
+  onEdit?: () => void;
+  onClose: () => void;
+}
+
+export function RoomCard({ id, state, question, onEdit, onClose }: RoomProps) {
+  const decision = DECISIONS.find((d) => d.id === id)!;
+  const card = useRef<HTMLElement>(null);
+
+  // On a narrow screen the card is below the plan, so bring it into view.
+  useEffect(() => {
+    card.current?.scrollIntoView({ block: 'nearest' });
+  }, [id]);
+
+  return (
+    <section ref={card} className={`card ${state}`} aria-labelledby="room-heading">
+      <h2 id="room-heading">{decision.name}</h2>
+      <p className="card-state">{STATE_NAME[state]}</p>
+      {state === 'missing' && <p>The request never settles this.</p>}
+      {state !== 'confirmed' && (
+        <div className="ask">
+          <span>Question for the client</span>
+          <strong>{question ?? decision.question}</strong>
+        </div>
+      )}
+      <div className="card-actions">
+        {question !== undefined && onEdit && (
+          <button type="button" className="primary" onClick={onEdit}>
+            Edit question
+          </button>
+        )}
+        <button type="button" onClick={onClose}>
+          Show all findings
+        </button>
+      </div>
+    </section>
   );
 }

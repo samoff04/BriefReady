@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { DECISIONS } from '../lib/decisions';
 import { MAX_LENGTH, MIN_LENGTH } from '../lib/review';
 import type { Finding } from '../lib/types';
+import { SPAN } from './DecisionMap';
 
 const EXAMPLE =
   'Hi, I need a modern website for my bakery quickly. Customers should be able to see our menu and send an order request. No online payment. We have some photos. Budget is around ₹15,000.';
@@ -56,7 +58,7 @@ export default function RequestPanel({ reviewed, initial, findings, unused, sele
   if (reviewed !== null) {
     return (
       <section className={`source${checking ? ' scanning' : ''}`} aria-labelledby="original-heading">
-        <h2 id="original-heading">The request</h2>
+        <h2 id="original-heading">The client wrote</h2>
         <p className="original">{marked(reviewed, findings, unused, selected, onSelect)}</p>
         <ul className="legend">
           <li className="confirmed">Confirmed</li>
@@ -83,8 +85,9 @@ export default function RequestPanel({ reviewed, initial, findings, unused, sele
             onReview(draft);
           }}
         >
+          <label htmlFor="request">Client's request</label>
           <textarea
-            aria-label="Client's request"
+            id="request"
             rows={7}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -107,22 +110,16 @@ export default function RequestPanel({ reviewed, initial, findings, unused, sele
           </div>
         </form>
       </div>
-      <figure className="specimen">
-        <figcaption>What a review shows</figcaption>
-        <blockquote>
-          I need a <span className="unclear">modern</span> website for my bakery{' '}
-          <span className="unclear">quickly</span>.{' '}
-          <span className="confirmed">No online payment</span>.
-        </blockquote>
-        <dl>
-          <dt className="unclear">Unclear</dt>
-          <dd>You wrote “quickly”. By what date must it be live?</dd>
-          <dt className="confirmed">Confirmed</dt>
-          <dd>Exclusions: “No online payment”</dd>
-          <dt className="missing">Missing</dt>
-          <dd>Which pages or screens do you need?</dd>
-        </dl>
-      </figure>
+      <div className="blank">
+        <p>Every project has twelve rooms. A vague request leaves many of them unbuilt.</p>
+        <ul className="plan" aria-label="Twelve decisions a request should settle">
+          {DECISIONS.map((d) => (
+            <li key={d.id} style={{ gridColumn: `span ${SPAN[d.id]}` }}>
+              <span className="room missing">{d.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

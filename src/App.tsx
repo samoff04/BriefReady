@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import DecisionMap from './components/DecisionMap';
+import DecisionMap, { stateOf } from './components/DecisionMap';
 import OutputPanel from './components/OutputPanel';
 import RequestPanel from './components/RequestPanel';
-import ReviewPanel from './components/ReviewPanel';
+import ReviewPanel, { RoomCard } from './components/ReviewPanel';
 import {
   buildDraft,
   fetchItems,
@@ -41,6 +41,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('findings');
   const [decision, setDecision] = useState<DecisionId | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [room, setRoom] = useState<DecisionId | null>(null);
 
   useEffect(() => {
     if (review && draft && status !== 'checking') save({ review, draft, status });
@@ -54,6 +55,7 @@ export default function App() {
     setTab('findings');
     setDecision(null);
     setFocusId(null);
+    setRoom(null);
     clearSaved();
   };
 
@@ -83,20 +85,18 @@ export default function App() {
   const select = (finding: Finding) => {
     setSelected(finding);
     setDecision(finding.decision);
+    if (room !== finding.decision) setRoom(null);
     setTab('findings');
     setFocusId(null);
   };
 
-  // A found decision shows its words; a missing one jumps to the question about it.
+  // A room opens its details: the client's words if there are any, and the question to ask.
   const pick = (id: DecisionId) => {
-    const finding = review?.findings.find((f) => f.decision === id);
-    if (finding) return select(finding);
+    setRoom(id);
     setDecision(id);
-    setSelected(null);
-    if (draft && review!.findings.length > 0) {
-      setTab('questions');
-      setFocusId(`q-${id}`);
-    }
+    setSelected(review?.findings.find((f) => f.decision === id) ?? null);
+    setTab('findings');
+    setFocusId(null);
   };
 
   const changeLabel = (finding: Finding) => {
@@ -144,18 +144,20 @@ export default function App() {
       </header>
 
       <div className={review ? 'workspace' : undefined}>
-        {review && <DecisionMap review={review} active={decision} onPick={pick} />}
-        <RequestPanel
-          key={review ? 'reviewed' : 'entry'}
-          reviewed={review?.text ?? null}
-          initial={kept}
-          findings={review?.findings ?? []}
-          unused={review ? unusedSentences(review) : []}
-          selected={selected}
-          checking={status === 'checking'}
-          onReview={(text) => start(text.trim())}
-          onSelect={select}
-        />
+        <div className={review ? 'board' : undefined}>
+          {review && <DecisionMap review={review} active={decision} onPick={pick} />}
+          <RequestPanel
+            key={review ? 'reviewed' : 'entry'}
+            reviewed={review?.text ?? null}
+            initial={kept}
+            findings={review?.findings ?? []}
+            unused={review ? unusedSentences(review) : []}
+            selected={selected}
+            checking={status === 'checking'}
+            onReview={(text) => start(text.trim())}
+            onSelect={select}
+          />
+        </div>
         {review && (
           <div className="panel">
             <nav aria-label="Result">
@@ -182,12 +184,34 @@ export default function App() {
                     client’s request.
                   </p>
                 ) : (
-                  <ReviewPanel
-                    findings={review.findings}
-                    selectedId={selected?.id ?? null}
-                    onSelect={select}
-                    onRelabel={draft ? changeLabel : undefined}
-                  />
+                  <>
+                    {room && (
+                      <RoomCard
+                        id={room}
+                        state={stateOf(review, room)}
+                        question={draft?.questions.find((q) => q.id === `q-${room}`)?.text}
+                        onEdit={
+                          draft
+                            ? () => {
+                                setTab('questions');
+                                setFocusId(`q-${room}`);
+                              }
+                            : undefined
+                        }
+                        onClose={() => {
+                          setRoom(null);
+                          setDecision(null);
+                          setSelected(null);
+                        }}
+                      />
+                    )}
+                    <ReviewPanel
+                      findings={room ? review.findings.filter((f) => f.decision === room) : review.findings}
+                      selectedId={selected?.id ?? null}
+                      onSelect={select}
+                      onRelabel={draft ? changeLabel : undefined}
+                    />
+                  </>
                 ))}
               {draft && !empty && (
                 <OutputPanel

@@ -65,10 +65,12 @@ test('deleting removes the saved review', async ({ page }) => {
   await expect(page.getByRole('textbox')).toBeEmpty();
 });
 
-test('a missing decision on the map opens its question', async ({ page }) => {
+test('a missing room on the plan shows its question and can edit it', async ({ page }) => {
   await model(page, 502);
   await reviewExample(page);
   await page.getByRole('button', { name: 'Hosting and domain Missing' }).click();
+  await expect(page.getByText('Do you already have a domain or hosting?').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Edit question' }).click();
   await expect(page.locator('#q-hosting')).toBeFocused();
 });
 
