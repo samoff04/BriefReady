@@ -3,6 +3,8 @@
 **Know what to ask before you build.** Paste a client's project request and get an editable brief
 that separates what the client said from what is still unclear or missing.
 
+**Live demo:** https://briefready-v1.vercel.app/
+
 ## Overview
 
 ![alt text](docs/image.png)
@@ -78,7 +80,7 @@ replies, so they do not measure the live model's accuracy.
 ## Privacy
 
 Request text is sent to Groq for review, with common email and phone formats masked. Names and other
-details are not masked, so leave out confidential information. Reviews are saved only in your browser.
+details are not masked, so leave out confidential information. Reviews are saved only in the open browser tab.
 
 ## Limitations
 
